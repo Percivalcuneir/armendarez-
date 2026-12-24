@@ -1,0 +1,58 @@
+name: Build 4 WORLDS apk
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare the web files
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          curl -L -o www/three.min.js https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js
+          sed -i 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' www/index.html
+
+      - name: Create the android project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "4 WORLDS" com.joel.fourworlds --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build the apk
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: four-worlds-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish a release with the apk
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 4 WORLDS build ${{ github.run_number }}
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          
